@@ -351,8 +351,9 @@ def game_loop_ui():
             
         with col_step:
             # Manual Step (Disabled if auto_play is running)
-            if st.button("⏳ ADVANCE 1 MONTH (+10 Energy)", use_container_width=True, disabled=st.session_state.auto_play):
-                st.session_state.energy += 10
+            if st.button("⏳ ADVANCE 1 MONTH (+5 Energy)", use_container_width=True, disabled=st.session_state.auto_play, help="Manually intervene and harvest 5 Divine Energy from the world."):
+                st.session_state.energy += 5 # Manual attention rewards energy
+                
                 new_state = st.session_state.sim.advance_time(months=1)
                 st.session_state.history.append(new_state)
                 log_interaction("advance_time", {"months": 1}, new_state)
@@ -372,8 +373,16 @@ def game_loop_ui():
                 st.rerun()
 
         with col_skip:
-             if st.button("⏩ SKIP 1 YEAR (+120 Energy)", use_container_width=True, disabled=st.session_state.auto_play, help="High risk! Skips 12 months ahead immediately without letting you intervene."):
-                st.session_state.energy += 120
+             if st.button("⏩ SKIP 1 YEAR (-50 Energy)", use_container_width=True, disabled=st.session_state.auto_play, help="High risk! Skips 12 months ahead immediately without letting you intervene. Costs heavily."):
+                st.session_state.energy -= 50 # The Massive Skip Tax
+                
+                if st.session_state.energy <= 0:
+                    st.session_state.game_over = True
+                    st.session_state.game_over_reason = "energy_depleted"
+                    log_interaction("game_over", {"reason": "energy_depleted_during_skip"}, sim_state)
+                    export_telemetry(st.session_state.user_id, st.session_state.telemetry_log)
+                    st.rerun()
+                    
                 log_interaction("advance_time_skip", {"months": 12}, sim_state)
                 
                 for _ in range(12):
@@ -406,9 +415,13 @@ def game_loop_ui():
                 st.rerun()
             
             # Step the simulation forward automatically
-            st.session_state.energy += 10
             new_state = st.session_state.sim.advance_time(months=1)
             st.session_state.history.append(new_state)
+            
+            # Progressive Energy Generation (The Worship Metric)
+            # If the ecosystem is currently healthy (nothing is dead), you slowly generate energy passively
+            if new_state['grass'] > 0 and new_state['prey'] > 0 and new_state['predators'] > 0:
+                st.session_state.energy += 2 # Passive income!
             
             # Check game over conditions
             if new_state['grass'] == 0 or new_state['prey'] == 0 or new_state['predators'] == 0:
